@@ -89,7 +89,7 @@ export const LEGACY_SUFFIX_TO_SLOT: Record<string, LegacyEntitySlot> = {
   beckenwasser: { domain: 'sensor', translationKey: 'onewire1_value', currentSuffix: 'pool_water' },
   ph_wert: { domain: 'sensor', translationKey: 'ph_value', currentSuffix: 'ph_value' },
   redoxpotential: { domain: 'sensor', translationKey: 'orp_value', currentSuffix: 'orp_value' },
-  chlorgehalt: { domain: 'sensor', translationKey: 'pot_value', currentSuffix: 'chlorine_content' },
+  chlorgehalt: { domain: 'sensor', translationKey: 'pot_value', currentSuffix: 'chlorine_level' },
   filterdruck: { domain: 'sensor', translationKey: 'adc1_value', currentSuffix: 'filter_pressure' },
   uberlaufbehalter: { domain: 'sensor', translationKey: 'adc2_value', currentSuffix: 'overflow_tank' },
   pumpen_durchfluss: { domain: 'sensor', translationKey: 'flow_rate', currentSuffix: 'flow_rate' },
