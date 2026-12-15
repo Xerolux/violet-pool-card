@@ -9,6 +9,29 @@ anyone there either.
 > **Historical note:** entries up to and including 0.4.1 were written in
 > German, before the language policy existed. They are kept as published.
 
+## [0.6.2] - 2026-12-15
+
+### 🏠 Home Assistant 2026.12.2+ Compatibility
+
+- **Updated minimum Home Assistant version to `2026.12.2`** in `hacs.json`.
+- **Migrated visual editor controls away from removed Material Web Components:**
+  replaced `<ha-textfield>` with `<ha-input>`, `<mwc-button>` with `<ha-button>`,
+  and removed legacy `<mwc-list-item>` children from `<ha-select>`.
+
+### 🐛 Bug Fixes & Code Quality
+
+- **Fixed firmware update installation in the system update component:** installing
+  now works when update details are resolved automatically from `hass.states`,
+  and prefers Violet/pool update entities over unrelated Home Assistant updates.
+- **Fixed lazy service caller initialization** in the error dashboard, heater
+  control, and pump control components so actions work reliably when `hass` is
+  assigned or updated after mount.
+- **Fixed numeric config parsing in the card editor:** `blur_intensity = 0` is
+  now preserved instead of falling back to `10`, and invalid inputs no longer
+  store `NaN`.
+- **Improved type safety and null checks** across the card and components,
+  eliminating all ESLint warnings.
+
 ## [0.6.1] - 2026-08-26
 
 ### 📱 Pool Flow Responsiveness
