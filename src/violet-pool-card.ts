@@ -205,6 +205,10 @@ export interface VioletPoolCardConfig extends LovelaceCardConfig {
   ph_minus_entity?: string;
   ph_plus_entity?: string;
   pool_temp_entity?: string;
+  outside_temp_entity?: string;
+  absorber_temp_entity?: string;
+  target_heater_temp_entity?: string;
+  target_solar_temp_entity?: string;
   ph_value_entity?: string;
   orp_value_entity?: string;
   target_orp_entity?: string;
@@ -844,8 +848,9 @@ export class VioletPoolCard extends LitElement {
   private _getCardClasses(isActive: boolean, config: VioletPoolCardConfig): string {
     const cacheKey = `${isActive}-${config.size || 'medium'}-${config.theme || config.style}-${config.animation}-${config.show_flow_animation}-${config.layout_variant || 'standard'}-${config.alarm_style || 'soft'}-${config.accessibility_mode || 'standard'}-${config.dashboard_mode || 'default'}`;
     
-    if (this._cardClassCache.has(cacheKey)) {
-      return this._cardClassCache.get(cacheKey)!;
+    const cached = this._cardClassCache.get(cacheKey);
+    if (cached !== undefined) {
+      return cached;
     }
 
     const classes = [];
@@ -905,8 +910,9 @@ export class VioletPoolCard extends LitElement {
   private _getCardStyles(config: VioletPoolCardConfig): string {
     const cacheKey = `${config.custom_width}-${config.custom_height}-${config.custom_padding}-${config.border_radius}-${config.shadow_intensity}`;
     
-    if (this._cardStyleCache.has(cacheKey)) {
-      return this._cardStyleCache.get(cacheKey)!;
+    const cached = this._cardStyleCache.get(cacheKey);
+    if (cached !== undefined) {
+      return cached;
     }
 
     const styles: string[] = [];
@@ -1124,7 +1130,7 @@ export class VioletPoolCard extends LitElement {
               <span class="system-section-count">${controlCards.length} Karten</span>
             </div>
             <div class="system-grid system-grid-primary">
-              ${controlCards.map((card) => this._renderCardByType(card!))}
+              ${controlCards.map((card) => (card ? this._renderCardByType(card) : html``))}
             </div>
           </div>
         ` : ''}
@@ -1139,7 +1145,7 @@ export class VioletPoolCard extends LitElement {
               <span class="system-section-count">${utilityCards.length} Karten</span>
             </div>
             <div class="system-grid system-grid-secondary">
-              ${utilityCards.map((card) => this._renderCardByType(card!))}
+              ${utilityCards.map((card) => (card ? this._renderCardByType(card) : html``))}
             </div>
           </div>
         ` : ''}
@@ -1174,7 +1180,8 @@ export class VioletPoolCard extends LitElement {
   }
 
   private renderPumpCard(config: VioletPoolCardConfig = this.config): TemplateResult {
-    const entityId = this._mainEntityId(config)!;
+    const entityId = this._mainEntityId(config);
+    if (!entityId) return this._renderLoadingSkeleton(config);
     const entity = this.hass.states[entityId];
     if (!entity) return this._renderLoadingSkeleton(config);
     const state = entity.state;
@@ -1399,7 +1406,7 @@ export class VioletPoolCard extends LitElement {
     const poolTempSensor = this.hass.states[poolTempSensorId];
     const currentTemp = EntityHelper.getCurrentTemperature(entity) ?? (poolTempSensor ? parseFloat(poolTempSensor.state) : undefined);
 
-    const targetTempSensorId = this._getEntityId('target_heater_temp_entity' as any, 'number', 'heizer_sollwert');
+    const targetTempSensorId = this._getEntityId('target_heater_temp_entity', 'number', 'heizer_sollwert');
     const targetTempEntity = this.hass.states[targetTempSensorId];
     const targetTemp = EntityHelper.getTargetTemperature(entity) ?? (targetTempEntity ? parseFloat(targetTempEntity.state) : undefined);
 
@@ -1408,7 +1415,7 @@ export class VioletPoolCard extends LitElement {
 
     const heaterState = (entity.attributes?.HEATERSTATE as string) || '';
 
-    const outsideSensorId = this._getEntityId('outside_temp_entity' as any, 'sensor', 'aussentemperatur');
+    const outsideSensorId = this._getEntityId('outside_temp_entity', 'sensor', 'aussentemperatur');
     const outsideSensor = this.hass.states[outsideSensorId];
     const outsideTemp = (entity.attributes?.outside_temperature as number | null | undefined) ?? (outsideSensor ? parseFloat(outsideSensor.state) : undefined);
     const minOutsideTemp = (entity.attributes?.min_outside_temperature as number) || 14.5;
@@ -1579,7 +1586,7 @@ export class VioletPoolCard extends LitElement {
     if (entityId.startsWith('climate.')) {
       await serviceCaller.setTemperature(entityId, temperature);
     } else {
-      const targetEntity = this._getEntityId('target_heater_temp_entity' as any, 'number', 'heizer_sollwert');
+      const targetEntity = this._getEntityId('target_heater_temp_entity', 'number', 'heizer_sollwert');
       if (targetEntity && this.hass?.states[targetEntity]) {
         await this.hass.callService('number', 'set_value', { entity_id: targetEntity, value: temperature });
       }
@@ -1599,11 +1606,11 @@ export class VioletPoolCard extends LitElement {
     const poolTempSensor = this.hass.states[poolTempSensorId];
     const poolTemp = EntityHelper.getCurrentTemperature(entity) ?? (poolTempSensor ? parseFloat(poolTempSensor.state) : undefined);
 
-    const absorberSensorId = this._getEntityId('absorber_temp_entity' as any, 'sensor', 'solarabsorber');
+    const absorberSensorId = this._getEntityId('absorber_temp_entity', 'sensor', 'solarabsorber');
     const absorberSensor = this.hass.states[absorberSensorId];
     const absorberTemp = (entity.attributes?.absorber_temperature as number | null | undefined) ?? (absorberSensor ? parseFloat(absorberSensor.state) : undefined);
 
-    const targetTempSensorId = this._getEntityId('target_solar_temp_entity' as any, 'number', 'solar_sollwert');
+    const targetTempSensorId = this._getEntityId('target_solar_temp_entity', 'number', 'solar_sollwert');
     const targetTempEntity = this.hass.states[targetTempSensorId];
     const targetTemp = EntityHelper.getTargetTemperature(entity) ?? (targetTempEntity ? parseFloat(targetTempEntity.state) : undefined);
 
@@ -2041,13 +2048,13 @@ export class VioletPoolCard extends LitElement {
                         <div class="chem-range-bar">
                           <div class="chem-range-track">
                             <div class="chem-range-fill" style="width: ${valuePct}%; background: ${valueColor?.color || accentColor}"></div>
-                            ${targetPct !== undefined
-                              ? html` <div class="chem-range-target" style="left: ${targetPct}%"><div class="chem-target-line"></div><div class="chem-target-label">${targetValue!.toFixed(decimals)}${unit}</div></div> `
+                            ${targetPct !== undefined && targetValue !== undefined
+                              ? html` <div class="chem-range-target" style="left: ${targetPct}%"><div class="chem-target-line"></div><div class="chem-target-label">${targetValue.toFixed(decimals)}${unit}</div></div> `
                               : ''}
                           </div>
                           <div class="chem-range-labels">
-                            <span>${minValue!.toFixed(decimals)}${unit}</span>
-                            <span>${maxValue!.toFixed(decimals)}${unit}</span>
+                            <span>${minValue !== undefined ? minValue.toFixed(decimals) : ''}${unit}</span>
+                            <span>${maxValue !== undefined ? maxValue.toFixed(decimals) : ''}${unit}</span>
                           </div>
                         </div>
                       `
@@ -2750,7 +2757,8 @@ export class VioletPoolCard extends LitElement {
 
 
   private renderCompactCard(config: VioletPoolCardConfig = this.config): TemplateResult {
-    const entityId = this._mainEntityId(config)!;
+    const entityId = this._mainEntityId(config);
+    if (!entityId) return this._renderLoadingSkeleton(config);
     const entity = this.hass.states[entityId];
     if (!entity) {
       return this._renderEntityNotFound(entityId);
@@ -3230,7 +3238,7 @@ export class VioletPoolCard extends LitElement {
 
           <div class="chem-dual-grid">
             ${phValue !== undefined ? html`
-              <div class="chem-metric-card tooltip-wrap" style="--chem-color: ${phColor?.color || '#4CAF50'}" @click="${(e: Event) => { e.stopPropagation(); this._showMoreInfo(phSensorId!); }}">
+              <div class="chem-metric-card tooltip-wrap" style="--chem-color: ${phColor?.color || '#4CAF50'}" @click="${(e: Event) => { e.stopPropagation(); if (phSensorId) this._showMoreInfo(phSensorId); }}">
                 <div class="chem-metric-header">
                   <span class="chem-inline-icon">${this._renderChemIcon('ph', phColor?.color || '#4CAF50', phOk)}</span>
                   <span>${i18n.t('metric_ph')}</span>
@@ -3256,7 +3264,7 @@ export class VioletPoolCard extends LitElement {
             ` : ''}
 
             ${orpValue !== undefined ? html`
-              <div class="chem-metric-card tooltip-wrap" style="--chem-color: ${orpColor?.color || '#4CAF50'}" @click="${(e: Event) => { e.stopPropagation(); this._showMoreInfo(orpSensorId!); }}">
+              <div class="chem-metric-card tooltip-wrap" style="--chem-color: ${orpColor?.color || '#4CAF50'}" @click="${(e: Event) => { e.stopPropagation(); if (orpSensorId) this._showMoreInfo(orpSensorId); }}">
                 <div class="chem-metric-header">
                   <span class="chem-inline-icon">${this._renderChemIcon('orp', orpColor?.color || '#4CAF50', orpOk)}</span>
                   <span>Redoxwert</span>
@@ -3360,7 +3368,8 @@ export class VioletPoolCard extends LitElement {
   }
 
   private renderSensorCard(config: VioletPoolCardConfig = this.config): TemplateResult {
-    const entityId = this._mainEntityId(config)!;
+    const entityId = this._mainEntityId(config);
+    if (!entityId) return this._renderLoadingSkeleton(config);
     const entity = this.hass.states[entityId];
     if (!entity) {
       return this._renderEntityNotFound(entityId);

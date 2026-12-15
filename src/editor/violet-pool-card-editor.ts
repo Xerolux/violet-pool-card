@@ -83,15 +83,7 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
   }
 
   /**
-   * Render a dropdown that works on every Home Assistant version.
-   *
-   * The current `<ha-select>` builds its menu from an `options` property and
-   * only renders slotted children when that property is absent - so the
-   * `<mwc-list-item>` elements the editor used to slot in were displayed but
-   * could not be picked (reported on the forum: the card type list opened,
-   * nothing could be selected). Passing `options` drives the current element,
-   * the slotted items keep the older one working, and `selectedValue()`
-   * accepts both event shapes.
+   * Render a dropdown using Home Assistant 2026.12+ `<ha-select>` options API.
    */
   private _renderSelect(
     label: string,
@@ -106,11 +98,7 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
         .options="${options}"
         @selected="${handler}"
         @closed="${(e: Event) => e.stopPropagation()}"
-      >
-        ${options.map(
-          (option) => html`<mwc-list-item value="${option.value}">${option.label}</mwc-list-item>`
-        )}
-      </ha-select>
+      ></ha-select>
     `;
   }
 
@@ -368,11 +356,11 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
             <span>Basic Options</span>
           </div>
 
-          <ha-textfield
+          <ha-input
             label="Custom Name (optional)"
             .value="${this._config.name || ''}"
             @input="${this._nameChanged}"
-          ></ha-textfield>
+          ></ha-input>
 
           <ha-icon-picker
             label="Custom Icon (optional)"
@@ -437,9 +425,9 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
             ${this._renderThresholdRow('salt', i18n.t('metric_salt'), 100)}
             ${this._renderThresholdRow('temperature', i18n.t('metric_water_temp'), 0.5)}
 
-            <mwc-button class="threshold-reset" @click="${this._resetThresholds}">
+            <ha-button class="threshold-reset" @click="${this._resetThresholds}">
               ${i18n.t('thresholds_reset')}
-            </mwc-button>
+            </ha-button>
           </div>
         ` : ''}
 
@@ -573,62 +561,62 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
           </summary>
 
           <div class="advanced-content">
-            <ha-textfield
+            <ha-input
               label="Custom Width (px)"
               type="number"
-              .value="${this._config.custom_width || ''}"
+              .value="${this._config.custom_width !== undefined ? String(this._config.custom_width) : ''}"
               placeholder="Auto"
               @input="${this._customWidthChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
-            <ha-textfield
+            <ha-input
               label="Custom Height (px)"
               type="number"
-              .value="${this._config.custom_height || ''}"
+              .value="${this._config.custom_height !== undefined ? String(this._config.custom_height) : ''}"
               placeholder="Auto"
               @input="${this._customHeightChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
-            <ha-textfield
+            <ha-input
               label="Custom Padding (px)"
               type="number"
-              .value="${this._config.custom_padding || ''}"
+              .value="${this._config.custom_padding !== undefined ? String(this._config.custom_padding) : ''}"
               placeholder="Auto"
               @input="${this._customPaddingChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
-            <ha-textfield
+            <ha-input
               label="Border Radius (px)"
               type="number"
-              .value="${this._config.border_radius || ''}"
+              .value="${this._config.border_radius !== undefined ? String(this._config.border_radius) : ''}"
               placeholder="Auto"
               @input="${this._borderRadiusChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
             ${this._renderSelect('Shadow Intensity', this._config.shadow_intensity || '', SHADOW_INTENSITY_OPTIONS, this._shadowIntensityChanged)}
 
-            <ha-textfield
+            <ha-input
               label="Accent Color (hex)"
               .value="${this._config.accent_color || ''}"
               placeholder="#2196F3"
               @input="${this._accentColorChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
-            <ha-textfield
+            <ha-input
               label="Icon Color (hex)"
               .value="${this._config.icon_color || ''}"
               placeholder="#2196F3"
               @input="${this._iconColorChanged}"
-            ></ha-textfield>
+            ></ha-input>
 
-            <ha-textfield
+            <ha-input
               type="number"
               label="Blur Intensity (0-30)"
-              .value="${this._config.blur_intensity || 10}"
+              .value="${String(this._config.blur_intensity ?? 10)}"
               min="0"
               max="30"
               @input="${this._blurIntensityChanged}"
-            ></ha-textfield>
+            ></ha-input>
           </div>
         </details>
       </div>
@@ -951,11 +939,11 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
   ): TemplateResult {
     const current = this._config[key];
     return html`
-      <ha-textfield
+      <ha-input
         .label="${label}"
         .value="${current === undefined ? '' : String(current)}"
         @change="${(ev: Event) => this._waterBalanceChanged(key, ev)}"
-      ></ha-textfield>
+      ></ha-input>
     `;
   }
 
@@ -1002,51 +990,55 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
     this._fireConfigChanged();
   }
 
+  private _parseOptionalInt(raw: string): number | undefined {
+    const trimmed = raw.trim();
+    if (trimmed === '') return undefined;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+
   private _blurIntensityChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
+    const parsed = this._parseOptionalInt(target.value);
     this._config = {
       ...this._config,
-      blur_intensity: parseInt(target.value) || 10,
+      blur_intensity: parsed !== undefined ? Math.min(30, Math.max(0, parsed)) : 10,
     };
     this._fireConfigChanged();
   }
 
   private _customWidthChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    const value = target.value ? parseInt(target.value) : undefined;
     this._config = {
       ...this._config,
-      custom_width: value,
+      custom_width: this._parseOptionalInt(target.value),
     };
     this._fireConfigChanged();
   }
 
   private _customHeightChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    const value = target.value ? parseInt(target.value) : undefined;
     this._config = {
       ...this._config,
-      custom_height: value,
+      custom_height: this._parseOptionalInt(target.value),
     };
     this._fireConfigChanged();
   }
 
   private _customPaddingChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    const value = target.value ? parseInt(target.value) : undefined;
     this._config = {
       ...this._config,
-      custom_padding: value,
+      custom_padding: this._parseOptionalInt(target.value),
     };
     this._fireConfigChanged();
   }
 
   private _borderRadiusChanged(ev: Event): void {
     const target = ev.target as HTMLInputElement;
-    const value = target.value ? parseInt(target.value) : undefined;
     this._config = {
       ...this._config,
-      border_radius: value,
+      border_radius: this._parseOptionalInt(target.value),
     };
     this._fireConfigChanged();
   }
@@ -1076,31 +1068,31 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
     return html`
       <div class="threshold-row">
         <span class="threshold-label">${label}</span>
-        <ha-textfield
+        <ha-input
           type="number"
           label="Min"
           .step="${String(step)}"
           .value="${band?.min !== undefined ? String(band.min) : ''}"
           placeholder="${String(fallback.min)}"
           @change="${(e: Event) => this._thresholdChanged(metric, 'min', e)}"
-        ></ha-textfield>
-        <ha-textfield
+        ></ha-input>
+        <ha-input
           type="number"
           label="Max"
           .step="${String(step)}"
           .value="${band?.max !== undefined ? String(band.max) : ''}"
           placeholder="${String(fallback.max)}"
           @change="${(e: Event) => this._thresholdChanged(metric, 'max', e)}"
-        ></ha-textfield>
-        <ha-textfield
+        ></ha-input>
+        <ha-input
           type="number"
           label="${i18n.t('editor_tolerance')}"
           .step="${String(step)}"
           .value="${band?.warn !== undefined ? String(band.warn) : ''}"
           placeholder="${String(fallback.warn)}"
-          helper="${i18n.t('editor_tolerance_hint')}"
+          hint="${i18n.t('editor_tolerance_hint')}"
           @change="${(e: Event) => this._thresholdChanged(metric, 'warn', e)}"
-        ></ha-textfield>
+        ></ha-input>
       </div>
     `;
   }
@@ -1174,7 +1166,7 @@ export class VioletPoolCardEditor extends LitElement implements LovelaceCardEdit
   }
 
   static get styles(): CSSResultGroup {
-    return css`:host{font-family:-apple-system, system-ui, 'Segoe UI', sans-serif;}.card-config{display:flex;flex-direction:column;gap:14px;padding:16px;}.config-section{background:var(--card-background-color, #fff);border:1px solid var(--divider-color, rgba(0,0,0,0.08));border-radius:14px;padding:16px;}.section-header{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-weight:600;font-size:14px;letter-spacing:-0.2px;color:var(--primary-text-color);}.section-header ha-icon{--mdc-icon-size:18px;color:var(--primary-color);}.prefix-info{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;margin-top:10px;background:rgba(0,122,255,0.07);border-radius:10px;font-size:12px;color:var(--secondary-text-color);line-height:1.4;}.prefix-info ha-icon{--mdc-icon-size:16px;color:#007AFF;flex-shrink:0;margin-top:2px;}.premium-section{background:var(--card-background-color, #fff);border:2px solid rgba(0,122,255,0.15);}.premium-header{color:#007AFF;}.picker-container{margin-bottom:20px;}.picker-container:last-child{margin-bottom:0;}.picker-container > label{display:block;font-weight:500;font-size:13px;margin-bottom:10px;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:0.5px;}.size-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}.theme-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}.animation-picker{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}.preset-picker{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}.size-button,.theme-button,.animation-button,.preset-button{display:flex;align-items:center;gap:10px;padding:10px;background:var(--secondary-background-color, rgba(120,120,128,0.06));border:1.5px solid transparent;border-radius:10px;cursor:pointer;transition:all 0.16s ease;font-family:inherit;}.size-button{flex-direction:column;gap:6px;align-items:center;}.theme-button{flex-direction:column;gap:6px;align-items:center;padding:10px 8px;}.preset-button{flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:84px;justify-content:flex-start;}.size-button:hover,.theme-button:hover,.animation-button:hover,.preset-button:hover{border-color:rgba(0,122,255,0.3);background:rgba(0,122,255,0.05);}.size-button.active,.animation-button.active{border-color:#007AFF;background:rgba(0,122,255,0.1);color:#007AFF;}.theme-button.active{border-color:#007AFF;background:rgba(0,122,255,0.08);box-shadow:0 0 0 3px rgba(0,122,255,0.15);}.preset-label{font-size:12px;font-weight:700;color:var(--primary-text-color);}.preset-desc{font-size:11px;line-height:1.35;color:var(--secondary-text-color);}.size-preview{width:36px;height:26px;border-radius:6px;border:2px solid currentColor;opacity:0.3;}.size-preview.size-small{width:22px;height:18px;}.size-preview.size-medium{width:30px;height:22px;}.size-preview.size-large{width:40px;height:28px;}.size-preview.size-fullscreen{width:46px;height:34px;}.size-button.active .size-preview{opacity:1;}.size-button span{font-size:11px;font-weight:500;}.theme-preview{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(0,0,0,0.08);}.theme-preview.theme-classic{background:#F2F2F7;}.theme-preview.theme-midnight{background:#0D1117;}.theme-preview.theme-elegance{background:linear-gradient(135deg,#FFD700 0%,#F0E6FA 50%,#DDA0DD 100%);}.theme-preview.theme-vibrant{background:linear-gradient(135deg,#FF6B6B 0%,#4ECDC4 100%);}.theme-preview.theme-pure{background:#fff;border:2px solid #e5e5e5;}.theme-preview.theme-frost{background:rgba(200,220,255,0.4);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);}.theme-preview.theme-glow{background:#0D0D14;border:2px solid #00D4FF;box-shadow:0 0 8px rgba(0,212,255,0.5);}.theme-preview.theme-metallic{background:linear-gradient(135deg,#C0C0C0 0%,#E8E8E8 50%,#A8A8A8 100%);border:2px solid #999;}.theme-preview.theme-ocean{background:#0077BE;}.theme-preview.theme-sunset{background:#FF6B35;}.theme-preview.theme-forest{background:#228B22;}.theme-preview.theme-aurora{background:linear-gradient(45deg, #00C9FF 0%, #92FE9D 100%);}.theme-dot{width:20px;height:20px;border-radius:50%;border:2px solid rgba(0,0,0,0.1);}.theme-info, .anim-info{display:flex;flex-direction:column;gap:1px;}.theme-label, .anim-label{font-weight:600;color:var(--primary-text-color);font-size:12px;}.theme-desc, .anim-desc{color:var(--secondary-text-color);font-size:10px;}.anim-icon{font-size:18px;}.advanced-section{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;padding:14px;}.advanced-section summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:14px;color:var(--primary-text-color);list-style:none;}.advanced-section summary::-webkit-details-marker{display:none;}.advanced-section summary ha-icon{--mdc-icon-size:18px;color:var(--primary-color);}.advanced-content{display:flex;flex-direction:column;gap:12px;margin-top:14px;}ha-select,ha-textfield,ha-entity-picker,ha-icon-picker{width:100%;}ha-formfield{display:flex;align-items:center;margin-bottom:10px;}.threshold-row{display:grid;grid-template-columns:minmax(96px,1fr) repeat(3,minmax(72px,1fr));align-items:start;gap:8px;margin-top:12px;}.threshold-label{font-size:12px;font-weight:600;color:var(--primary-text-color);padding-top:14px;}.threshold-reset{margin-top:14px;--mdc-theme-primary:var(--primary-color);}@media (max-width:600px){.threshold-row{grid-template-columns:repeat(3,1fr);}.threshold-label{grid-column:1/-1;padding-top:4px;}}@media (max-width:760px){.theme-picker,.preset-picker{grid-template-columns:repeat(2,1fr);}.size-picker{grid-template-columns:repeat(2,1fr);}}`;
+    return css`:host{font-family:-apple-system, system-ui, 'Segoe UI', sans-serif;}.card-config{display:flex;flex-direction:column;gap:14px;padding:16px;}.config-section{background:var(--card-background-color, #fff);border:1px solid var(--divider-color, rgba(0,0,0,0.08));border-radius:14px;padding:16px;}.section-header{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-weight:600;font-size:14px;letter-spacing:-0.2px;color:var(--primary-text-color);}.section-header ha-icon{--mdc-icon-size:18px;color:var(--primary-color);}.prefix-info{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;margin-top:10px;background:rgba(0,122,255,0.07);border-radius:10px;font-size:12px;color:var(--secondary-text-color);line-height:1.4;}.prefix-info ha-icon{--mdc-icon-size:16px;color:#007AFF;flex-shrink:0;margin-top:2px;}.premium-section{background:var(--card-background-color, #fff);border:2px solid rgba(0,122,255,0.15);}.premium-header{color:#007AFF;}.picker-container{margin-bottom:20px;}.picker-container:last-child{margin-bottom:0;}.picker-container > label{display:block;font-weight:500;font-size:13px;margin-bottom:10px;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:0.5px;}.size-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}.theme-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}.animation-picker{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}.preset-picker{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}.size-button,.theme-button,.animation-button,.preset-button{display:flex;align-items:center;gap:10px;padding:10px;background:var(--secondary-background-color, rgba(120,120,128,0.06));border:1.5px solid transparent;border-radius:10px;cursor:pointer;transition:all 0.16s ease;font-family:inherit;}.size-button{flex-direction:column;gap:6px;align-items:center;}.theme-button{flex-direction:column;gap:6px;align-items:center;padding:10px 8px;}.preset-button{flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:84px;justify-content:flex-start;}.size-button:hover,.theme-button:hover,.animation-button:hover,.preset-button:hover{border-color:rgba(0,122,255,0.3);background:rgba(0,122,255,0.05);}.size-button.active,.animation-button.active{border-color:#007AFF;background:rgba(0,122,255,0.1);color:#007AFF;}.theme-button.active{border-color:#007AFF;background:rgba(0,122,255,0.08);box-shadow:0 0 0 3px rgba(0,122,255,0.15);}.preset-label{font-size:12px;font-weight:700;color:var(--primary-text-color);}.preset-desc{font-size:11px;line-height:1.35;color:var(--secondary-text-color);}.size-preview{width:36px;height:26px;border-radius:6px;border:2px solid currentColor;opacity:0.3;}.size-preview.size-small{width:22px;height:18px;}.size-preview.size-medium{width:30px;height:22px;}.size-preview.size-large{width:40px;height:28px;}.size-preview.size-fullscreen{width:46px;height:34px;}.size-button.active .size-preview{opacity:1;}.size-button span{font-size:11px;font-weight:500;}.theme-preview{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(0,0,0,0.08);}.theme-preview.theme-classic{background:#F2F2F7;}.theme-preview.theme-midnight{background:#0D1117;}.theme-preview.theme-elegance{background:linear-gradient(135deg,#FFD700 0%,#F0E6FA 50%,#DDA0DD 100%);}.theme-preview.theme-vibrant{background:linear-gradient(135deg,#FF6B6B 0%,#4ECDC4 100%);}.theme-preview.theme-pure{background:#fff;border:2px solid #e5e5e5;}.theme-preview.theme-frost{background:rgba(200,220,255,0.4);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);}.theme-preview.theme-glow{background:#0D0D14;border:2px solid #00D4FF;box-shadow:0 0 8px rgba(0,212,255,0.5);}.theme-preview.theme-metallic{background:linear-gradient(135deg,#C0C0C0 0%,#E8E8E8 50%,#A8A8A8 100%);border:2px solid #999;}.theme-preview.theme-ocean{background:#0077BE;}.theme-preview.theme-sunset{background:#FF6B35;}.theme-preview.theme-forest{background:#228B22;}.theme-preview.theme-aurora{background:linear-gradient(45deg, #00C9FF 0%, #92FE9D 100%);}.theme-dot{width:20px;height:20px;border-radius:50%;border:2px solid rgba(0,0,0,0.1);}.theme-info, .anim-info{display:flex;flex-direction:column;gap:1px;}.theme-label, .anim-label{font-weight:600;color:var(--primary-text-color);font-size:12px;}.theme-desc, .anim-desc{color:var(--secondary-text-color);font-size:10px;}.anim-icon{font-size:18px;}.advanced-section{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;padding:14px;}.advanced-section summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:14px;color:var(--primary-text-color);list-style:none;}.advanced-section summary::-webkit-details-marker{display:none;}.advanced-section summary ha-icon{--mdc-icon-size:18px;color:var(--primary-color);}.advanced-content{display:flex;flex-direction:column;gap:12px;margin-top:14px;}ha-select,ha-input,ha-entity-picker,ha-icon-picker{width:100%;}ha-formfield{display:flex;align-items:center;margin-bottom:10px;}.threshold-row{display:grid;grid-template-columns:minmax(96px,1fr) repeat(3,minmax(72px,1fr));align-items:start;gap:8px;margin-top:12px;}.threshold-label{font-size:12px;font-weight:600;color:var(--primary-text-color);padding-top:14px;}.threshold-reset{margin-top:14px;}@media (max-width:600px){.threshold-row{grid-template-columns:repeat(3,1fr);}.threshold-label{grid-column:1/-1;padding-top:4px;}}@media (max-width:760px){.theme-picker,.preset-picker{grid-template-columns:repeat(2,1fr);}.size-picker{grid-template-columns:repeat(2,1fr);}}`;
   }
 }
 

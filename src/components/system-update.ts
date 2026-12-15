@@ -8,6 +8,7 @@
 import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { property } from 'lit/decorators.js';
+import type { HomeAssistant } from '../types';
 
 export interface UpdateInfo {
   installed_version: string;
@@ -21,8 +22,10 @@ export interface UpdateInfo {
 export class SystemUpdate extends LitElement {
   @property({ type: Object }) updateInfo: UpdateInfo | null = null;
   @property({ type: String }) deviceName: string = '';
-  @property({ type: Object }) hass: any;
+  @property({ attribute: false }) hass?: HomeAssistant;
   @property({ type: Boolean }) isInstalling: boolean = false;
+
+  private _resolvedUpdateEntityId: string = 'update.violet_pool_controller_system';
 
   private _getEffectiveUpdateInfo(): UpdateInfo {
     if (this.updateInfo) {
@@ -37,17 +40,23 @@ export class SystemUpdate extends LitElement {
     let message: string | null = null;
 
     if (this.hass?.states) {
-      const states = this.hass.states as Record<string, any>;
-      // Look for update entity
-      for (const [entityId, entity] of Object.entries(states)) {
-        if (entityId.startsWith('update.')) {
-          installed = (entity.attributes?.installed_version as string) || entity.state || '1.1.9';
-          available = (entity.attributes?.latest_version as string) || null;
-          updateAvailable = entity.state === 'on' || (available != null && available !== installed);
-          releaseNotes = (entity.attributes?.release_summary as string) || (entity.attributes?.release_notes as string) || null;
-          message = updateAvailable ? 'New controller firmware is available.' : 'Firmware is up to date.';
-          break;
-        }
+      const states = this.hass.states;
+      // Prefer Violet/pool update entity over unrelated HA update entities
+      const updateEntries = Object.entries(states).filter(([entityId]) => entityId.startsWith('update.'));
+      const matchedUpdate =
+        updateEntries.find(([entityId]) => {
+          const lower = entityId.toLowerCase();
+          return lower.includes('violet') || lower.includes('pool');
+        }) ?? updateEntries[0];
+
+      if (matchedUpdate) {
+        const [entityId, entity] = matchedUpdate;
+        this._resolvedUpdateEntityId = entityId;
+        installed = (entity.attributes?.installed_version as string) || entity.state || '1.1.9';
+        available = (entity.attributes?.latest_version as string) || null;
+        updateAvailable = entity.state === 'on' || (available != null && available !== installed);
+        releaseNotes = (entity.attributes?.release_summary as string) || (entity.attributes?.release_notes as string) || null;
+        message = updateAvailable ? 'New controller firmware is available.' : 'Firmware is up to date.';
       }
 
       // Look for firmware version sensor if update entity not found
@@ -159,14 +168,16 @@ export class SystemUpdate extends LitElement {
   }
 
   private async handleInstall(): Promise<void> {
-    if (!this.hass || !this.updateInfo) return;
+    if (!this.hass || this.isInstalling) return;
+    const info = this._getEffectiveUpdateInfo();
+    if (!info.update_available) return;
 
     this.isInstalling = true;
 
     try {
       // Call the HA update service
       await this.hass.callService('update', 'install', {
-        entity_id: `update.violet_pool_controller_system`,
+        entity_id: this._resolvedUpdateEntityId,
       });
 
       // Show success notification
@@ -195,6 +206,7 @@ export class SystemUpdate extends LitElement {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/\n/g, '<br />');

@@ -9,6 +9,7 @@ import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ServiceCaller } from '../utils/service-caller';
 import { VIOLET_PLATFORM, type RegistryDisplayEntry } from '../utils/entity-registry';
+import type { HomeAssistant } from '../types';
 
 export interface PoolError {
   code: number;
@@ -146,24 +147,30 @@ export class ErrorDashboard extends LitElement {
   @property({ type: Array }) errors: PoolError[] = [];
   @property({ type: String }) view: 'current' | 'history' | 'stats' = 'current';
   @property({ type: Boolean }) showResolved: boolean = false;
-  @property({ type: Object }) hass: any;
+  @property({ attribute: false }) hass?: HomeAssistant;
 
-  private serviceCaller: any = null;
+  private serviceCaller: ServiceCaller | null = null;
+  private _lastHass?: HomeAssistant;
 
-  connectedCallback() {
-    super.connectedCallback();
-    if (this.hass?.callService) {
+  private _getServiceCaller(): ServiceCaller | null {
+    if (!this.hass?.callService) {
+      return null;
+    }
+    if (!this.serviceCaller || this._lastHass !== this.hass) {
+      this._lastHass = this.hass;
       this.serviceCaller = new ServiceCaller(this.hass);
     }
+    return this.serviceCaller;
   }
 
   private async clearAllErrors() {
-    if (!this.serviceCaller) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller) return;
     const confirmed = confirm('Clear all errors? This action cannot be undone.');
     if (!confirmed) return;
 
     try {
-      await this.serviceCaller.callService('violet_pool_controller', 'clear_error_history', {});
+      await serviceCaller.callService('violet_pool_controller', 'clear_error_history', {});
       this.errors = [];
       this.dispatchEvent(new CustomEvent('errors-cleared'));
     } catch (err) {

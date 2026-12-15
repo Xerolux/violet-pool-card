@@ -9,6 +9,7 @@ import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ServiceCaller } from '../utils/service-caller';
 import { heaterSVG } from '../utils/animated-icons';
+import type { HomeAssistant } from '../types';
 
 export class HeaterControl extends LitElement {
   @property({ type: String }) heaterEntity: string = '';
@@ -18,23 +19,29 @@ export class HeaterControl extends LitElement {
   @property({ type: Boolean }) boilerActive: boolean = false;
   @property({ type: Number }) boilerTemp: number = 0;
   @property({ type: Boolean }) hxOvertemp: boolean = false;
-  @property({ type: Object }) hass: any;
+  @property({ attribute: false }) hass?: HomeAssistant;
 
   private serviceCaller: ServiceCaller | null = null;
+  private _lastHass?: HomeAssistant;
   private isUpdating = false;
 
-  connectedCallback() {
-    super.connectedCallback();
-    if (this.hass?.callService) {
+  private _getServiceCaller(): ServiceCaller | null {
+    if (!this.hass?.callService) {
+      return null;
+    }
+    if (!this.serviceCaller || this._lastHass !== this.hass) {
+      this._lastHass = this.hass;
       this.serviceCaller = new ServiceCaller(this.hass);
     }
+    return this.serviceCaller;
   }
 
   private async setTargetTemp(temp: number) {
-    if (!this.serviceCaller || this.isUpdating) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller || this.isUpdating) return;
     this.isUpdating = true;
     try {
-      await this.serviceCaller.setTemperature(this.heaterEntity, temp);
+      await serviceCaller.setTemperature(this.heaterEntity, temp);
       this.targetTemp = temp;
     } finally {
       this.isUpdating = false;
@@ -42,10 +49,11 @@ export class HeaterControl extends LitElement {
   }
 
   private async setPostrunDelay(seconds: number) {
-    if (!this.serviceCaller || this.isUpdating) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller || this.isUpdating) return;
     this.isUpdating = true;
     try {
-      await this.serviceCaller.callService('violet_pool_controller', 'control_heater_http', {
+      await serviceCaller.callService('violet_pool_controller', 'control_heater_http', {
         entity_id: this.heaterEntity,
         action: 'set_postrun',
         postrun_delay: seconds,

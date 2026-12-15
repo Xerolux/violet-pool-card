@@ -7,6 +7,8 @@
  * Created by Xerolux | MIT License
  */
 
+import type { RegistryDisplayEntry } from '../utils/entity-registry';
+
 // ============================================================================
 // Entity & State Types
 // ============================================================================
@@ -175,6 +177,10 @@ export interface VioletPoolCardConfig {
   ph_minus_entity?: string;
   ph_plus_entity?: string;
   pool_temp_entity?: string;
+  outside_temp_entity?: string;
+  absorber_temp_entity?: string;
+  target_heater_temp_entity?: string;
+  target_solar_temp_entity?: string;
   ph_value_entity?: string;
   orp_value_entity?: string;
   target_orp_entity?: string;
@@ -417,6 +423,7 @@ export interface HomeAssistant {
   connection?: {
     sendMessageAwaitResponse: (message: Record<string, unknown>) => Promise<unknown>;
   };
+  entities?: Record<string, RegistryDisplayEntry>;
 }
 
 export interface LovelaceCardEditor extends HTMLElement {

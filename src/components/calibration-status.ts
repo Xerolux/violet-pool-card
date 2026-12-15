@@ -8,6 +8,7 @@
 import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { property } from 'lit/decorators.js';
 import { VIOLET_PLATFORM } from '../utils/entity-registry';
+import type { HomeAssistant } from '../types';
 
 export interface CalibrationInfo {
   sensor_type: string;
@@ -56,7 +57,7 @@ export function calibrationInfo(
 export class CalibrationStatus extends LitElement {
   @property({ type: Object }) calibrations: Record<string, CalibrationInfo> = {};
   @property({ type: String }) deviceName: string = '';
-  @property({ type: Object }) hass: any;
+  @property({ attribute: false }) hass?: HomeAssistant;
 
   /** Keep this specialised card from collecting unrelated pH sensors. */
   private _isVioletEntity(entityId: string): boolean {
@@ -75,7 +76,7 @@ export class CalibrationStatus extends LitElement {
       return result;
     }
 
-    const states = this.hass.states as Record<string, any>;
+    const states = this.hass.states;
 
     // Scan for calibration sensors or attributes
     for (const [entityId, entity] of Object.entries(states)) {

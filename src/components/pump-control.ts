@@ -9,29 +9,36 @@ import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ServiceCaller } from '../utils/service-caller';
 import { pumpSVG } from '../utils/animated-icons';
+import type { HomeAssistant } from '../types';
 
 export class PumpControl extends LitElement {
   @property({ type: String }) pumpEntity: string = '';
   @property({ type: Number }) currentSpeed: number = 0;
   @property({ type: String }) currentMode: string = 'auto';
   @property({ type: Boolean }) antiFreeze: boolean = false;
-  @property({ type: Object }) hass: any;
+  @property({ attribute: false }) hass?: HomeAssistant;
 
   private serviceCaller: ServiceCaller | null = null;
+  private _lastHass?: HomeAssistant;
   private isUpdating = false;
 
-  connectedCallback() {
-    super.connectedCallback();
-    if (this.hass?.callService) {
+  private _getServiceCaller(): ServiceCaller | null {
+    if (!this.hass?.callService) {
+      return null;
+    }
+    if (!this.serviceCaller || this._lastHass !== this.hass) {
+      this._lastHass = this.hass;
       this.serviceCaller = new ServiceCaller(this.hass);
     }
+    return this.serviceCaller;
   }
 
   private async setPumpSpeed(speed: number) {
-    if (!this.serviceCaller || this.isUpdating) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller || this.isUpdating) return;
     this.isUpdating = true;
     try {
-      await this.serviceCaller.setPumpSpeed(this.pumpEntity, speed);
+      await serviceCaller.setPumpSpeed(this.pumpEntity, speed);
       this.currentSpeed = speed;
     } finally {
       this.isUpdating = false;
@@ -39,15 +46,16 @@ export class PumpControl extends LitElement {
   }
 
   private async setPumpMode(mode: 'auto' | 'eco' | 'boost') {
-    if (!this.serviceCaller || this.isUpdating) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller || this.isUpdating) return;
     this.isUpdating = true;
     try {
       if (mode === 'eco') {
-        await this.serviceCaller.setPumpEcoMode(this.pumpEntity);
+        await serviceCaller.setPumpEcoMode(this.pumpEntity);
       } else if (mode === 'boost') {
-        await this.serviceCaller.setPumpBoostMode(this.pumpEntity);
+        await serviceCaller.setPumpBoostMode(this.pumpEntity);
       } else {
-        await this.serviceCaller.setPumpAuto(this.pumpEntity);
+        await serviceCaller.setPumpAuto(this.pumpEntity);
       }
       this.currentMode = mode;
     } finally {
@@ -56,12 +64,13 @@ export class PumpControl extends LitElement {
   }
 
   private async toggleAntiFreeze() {
-    if (!this.serviceCaller || this.isUpdating) return;
+    const serviceCaller = this._getServiceCaller();
+    if (!serviceCaller || this.isUpdating) return;
     this.isUpdating = true;
     try {
       // Anti-freeze configuration via setConfig service
       const newState = !this.antiFreeze ? 1 : 0;
-      await this.serviceCaller.callService('violet_pool_controller', 'control_pump_http', {
+      await serviceCaller.callService('violet_pool_controller', 'control_pump_http', {
         entity_id: this.pumpEntity,
         action: 'anti_freeze',
         enabled: newState,
